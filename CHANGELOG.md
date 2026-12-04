@@ -7,6 +7,119 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.2.1-alpha.1 (2026-12-04)
+
+### Bug Fixes
+
+- Keep early session-ready and skip interrupt on an ended Anam session
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- Treat only SessionEndedError from interrupt as a normal end (ENG-4550)
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- **deps**: Bump anam python-sdk to 0.13.0 for signalling reconnects
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- **deps**: Bump anam python-sdk to 0.15.0 for SDP over HTTP (ENGINE-39)
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- **deps**: Bump anam python-sdk to 0.15.0 for signalling reconnects
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- **deps**: Pin anam python-sdk 0.13.1 (ENG-4550)
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- **transport**: Skip interrupt on an ending Anam session (ENG-4550)
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- **video**: Swallow SessionError from interrupt while the session is ending (ENG-4550)
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+### Code Style
+
+- Combine nested if flagged by ruff SIM102 ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+### Continuous Integration
+
+- Run pytest on Python 3.11 and 3.12 ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+### Documentation
+
+- Note the reconnect and interrupt behaviour changes in the changelog
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+### Refactoring
+
+- Gate the Anam send task on one ready condition
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- Keep the _session_ready_event name in AnamVideoService
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+### Testing
+
+- Assert the video ending-window interrupt stays quiet (ENG-4550)
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- Cover a dropped signalling socket that the real SDK reconnects (ENG-4550)
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- Drop narrating comments from the real-SDK close tests
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- Keep the real-SDK tests that cover this change
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- Let the loop run between session-ready and ICE connected in the early-ready test
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- Order the remote-first video cleanup race and expect one error
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- Push TTS through pipecat-anam after a normal remote end (ENG-4550)
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- Run the real SDK connect in the startup ordering tests
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- Run the transport close paths on the real anam 0.13 SDK
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- Run the video service close paths on the real anam 0.13 SDK
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- Tighten the real-SDK close tests after review (ENG-4550)
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+- **transport**: Cover the is_active guard before interrupt during a local stop (ENG-4550)
+  ([#33](https://github.com/anam-org/pipecat-anam/pull/33),
+  [`21e5614`](https://github.com/anam-org/pipecat-anam/commit/21e5614c7231e40300fe7e762d4ff022dd692f05))
+
+
 ## v0.2.0-alpha.8 (2026-10-23)
 
 ### Bug Fixes
