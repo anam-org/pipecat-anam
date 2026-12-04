@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Require `anam` `0.13.1`. The SDK reconnects a dropped signalling WebSocket and the avatar session continues, so a short network drop no longer reports an error or ends the session. A signalling drop reports an error only when the reconnect attempts are used up; the close code is then `signalling_failure` (it was `signalling_closed`).
+- Require `anam` `0.15.0`. When the engine enables it for the session, the SDK sends its first SDP offer over HTTP instead of waiting for the signalling WebSocket, which shortens connection setup. The SDK also reconnects a dropped signalling WebSocket and the avatar session continues, so a short network drop no longer reports an error or ends the session. A signalling drop reports an error only when the reconnect attempts are used up; the close code is then `signalling_failure` (it was `signalling_closed`).
 - An `interrupt()` failure in `AnamVideoService` is logged at error level and no longer produces an `ErrorFrame`. The `InterruptionFrame` is still forwarded.
 - Require Pipecat `1.13.0+` and Python `3.11+`. `AnamTransport` no longer calls removed `DailyTransportClient.start()`. If you need an older Pipecat, use `pipecat-anam` `0.2.0-alpha.7` or earlier.
 - Read agent-audio sample rate from `FrameProcessorSetup` instead of deprecated `StartFrame.audio_out_sample_rate`.
