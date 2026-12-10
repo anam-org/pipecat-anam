@@ -30,7 +30,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
-from anam import AnamClient, AnamEvent, ConnectionClosedCode
+from anam import AnamClient, AnamEvent
 from conftest import (
     _avatar,
     _blocking_frames,
@@ -238,7 +238,7 @@ async def test_transport_fatal_error_concurrent_sources_report_once() -> None:
 
 @pytest.mark.asyncio
 async def test_transport_fatal_error_cascade_through_real_client() -> None:
-    """An Anam close cascades through the real client callbacks into exactly one error.
+    """A Daily error cascades through the real client callbacks into exactly one error.
 
     The client's ``on_error`` is wired to ``transport._on_fatal_error`` by the
     constructor. Leaving Daily makes Daily fire ``on_left``, and the avatar then leaves
@@ -247,31 +247,26 @@ async def test_transport_fatal_error_cascade_through_real_client() -> None:
     transport = _make_transport()
     transport._input = IdentityFilter(name="anam-input")
     client = transport._client
-    session = _FakeSession()
-    client._session = session
 
     async def leave() -> None:
         await client._on_left()
 
     daily = MagicMock(leave=AsyncMock(side_effect=leave))
     client._daily_client = daily
+    client.signal_avatar_connected(_avatar()["id"])
 
     harness = _Harness(transport._input, ProcessorUnusablePolicy.CANCEL)
     await harness.start()
 
-    await client._on_connection_closed("server_closed", "boom")
+    await client._on_error("Daily connection lost")
     await client._on_left()
     await transport._on_participant_disconnected(_avatar(), "left")
     await harness.wait_finished()
 
     assert harness.worker.has_finished()
     [error] = harness.errors
-    assert "Anam session closed unexpectedly: server_closed" in error.error
+    assert "Daily connection lost" in error.error
     daily.leave.assert_awaited_once()
-    # The SDK closes the session before emitting CONNECTION_CLOSED, and the client
-    # drops its reference before reporting, so stop() has no session to close.
-    session.close.assert_not_awaited()
-    assert client.session is None
     assert client.stop_called is True
 
 
@@ -367,6 +362,7 @@ async def test_avatar_left_unexpectedly_reports_fatal_error() -> None:
     transport.add_event_handler("on_error", on_error)
     transport.add_event_handler("on_avatar_disconnected", on_avatar_disconnected)
     participant = _avatar()
+    await transport._on_participant_connected(participant)
 
     harness = _Harness(transport._input, ProcessorUnusablePolicy.CANCEL)
     await harness.start()
@@ -388,12 +384,13 @@ async def test_avatar_left_unexpectedly_reports_fatal_error() -> None:
 async def test_avatar_left_after_stop_is_not_an_error() -> None:
     """The avatar leaving during a user-initiated shutdown is not reported."""
     transport = _make_transport()
+    participant = _avatar()
+    await transport._on_participant_connected(participant)
     await transport._client.stop()
     on_error = AsyncMock()
     on_avatar_disconnected = AsyncMock()
     transport.add_event_handler("on_error", on_error)
     transport.add_event_handler("on_avatar_disconnected", on_avatar_disconnected)
-    participant = _avatar()
 
     with patch.object(transport, "_on_fatal_error", AsyncMock()) as on_fatal_error:
         await transport._on_participant_disconnected(participant, "leftCall")
@@ -425,35 +422,30 @@ async def test_human_participant_left_is_not_an_error() -> None:
     transport._client.stop.assert_not_awaited()
 
 
+@pytest.mark.asyncio
+async def test_other_participant_with_avatar_name_left_is_not_an_error() -> None:
+    """Only the avatar's own leave is unrecoverable, not that of another with its name."""
+    transport = _make_transport()
+    transport._client.stop = AsyncMock()
+    on_client_disconnected = AsyncMock()
+    on_avatar_disconnected = AsyncMock()
+    transport.add_event_handler("on_client_disconnected", on_client_disconnected)
+    transport.add_event_handler("on_avatar_disconnected", on_avatar_disconnected)
+    await transport._on_participant_connected(_avatar())
+    other = {**_avatar(), "id": "other"}
+
+    with patch.object(transport, "_on_fatal_error", AsyncMock()) as on_fatal_error:
+        await transport._on_participant_connected(other)
+        await transport._on_participant_disconnected(other, "leftCall")
+        await _settle()
+
+    on_client_disconnected.assert_not_awaited()
+    on_avatar_disconnected.assert_not_awaited()
+    on_fatal_error.assert_not_awaited()
+    transport._client.stop.assert_not_awaited()
+
+
 # --- AnamTransportClient callbacks that route to on_error ----------------------------
-
-
-@pytest.mark.asyncio
-async def test_client_normal_connection_close_is_not_an_error() -> None:
-    """A graceful Anam close drops the session without reporting an error."""
-    client = make_client()
-    client._session = _FakeSession()
-
-    await client._on_connection_closed("normal", None)
-
-    client._on_error.assert_not_awaited()
-    assert client.session is None
-
-
-@pytest.mark.parametrize(
-    "code", ["server_closed", "webrtc_failure", "signalling_failure", "timeout", "error"]
-)
-@pytest.mark.asyncio
-async def test_client_abnormal_connection_close_reports_error(code: str) -> None:
-    """Every non-normal Anam close code is reported through on_error."""
-    assert ConnectionClosedCode(code) is not ConnectionClosedCode.NORMAL
-    client = make_client()
-    client._session = _FakeSession()
-
-    await client._on_connection_closed(code, "r")
-
-    client._on_error.assert_awaited_once_with(f"Anam session closed unexpectedly: {code} (r)")
-    assert client.session is None
 
 
 @pytest.mark.asyncio

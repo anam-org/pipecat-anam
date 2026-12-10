@@ -15,26 +15,21 @@ constructor arguments that would normally reach Daily/Anam (tokens, callbacks) a
 dummy values or mocks.
 """
 
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
-from anam import PersonaConfig
 from conftest import make_client
+from loguru import logger
 from pipecat.frames.frames import OutputTransportMessageUrgentFrame
-from pipecat.transports.base_transport import TransportParams
 
-from pipecat_anam.transport import (
-    AnamOutputTransport,
-    AnamParams,
-    AnamTransport,
-)
+from pipecat_anam.transport import AnamOutputTransport, AnamParams
 
 
 @pytest.mark.asyncio
 async def test_output_transport_send_message_delegates_to_client() -> None:
     """AnamOutputTransport.send_message awaits self._client.send_message with the frame."""
     frame = OutputTransportMessageUrgentFrame(message={"kind": "chat", "body": "hi"})
-    transport = AnamOutputTransport(client=AsyncMock(), params=TransportParams())
+    transport = AnamOutputTransport(client=MagicMock(send_message=AsyncMock()), params=AnamParams())
     transport._client.send_message.return_value = None
     transport.push_error = AsyncMock()
 
@@ -48,7 +43,7 @@ async def test_output_transport_send_message_delegates_to_client() -> None:
 async def test_output_transport_send_message_pushes_error_on_failure() -> None:
     """A truthy error from the client triggers push_error; no exception is raised."""
     frame = OutputTransportMessageUrgentFrame(message={"kind": "chat", "body": "hi"})
-    transport = AnamOutputTransport(client=AsyncMock(), params=TransportParams())
+    transport = AnamOutputTransport(client=MagicMock(send_message=AsyncMock()), params=AnamParams())
     transport._client.send_message.return_value = "boom"
     transport.push_error = AsyncMock()
 
@@ -83,45 +78,37 @@ async def test_client_send_message_delegates_to_daily_client() -> None:
 
 
 @pytest.mark.asyncio
-async def test_client_send_director_note_cue_raises_before_session_active() -> None:
-    """AnamTransportClient.send_director_note_cue raises without an active session."""
+async def test_failed_sends_to_the_avatar_push_the_first_failure_in_a_row() -> None:
     client = make_client()
+    client._daily_client = AsyncMock()
+    client._daily_client.send_message.side_effect = ["boom", "boom", None, "boom"]
+    client.signal_avatar_connected("avatar")
+    transport = AnamOutputTransport(client=client, params=AnamParams())
+    transport.push_error = AsyncMock()
+    client.on_send_error = transport.push_error
 
-    with pytest.raises(RuntimeError, match="before Anam session is active"):
-        await client.send_director_note_cue("warm")
+    for _ in range(4):
+        await client.send_interrupt_message()
 
-
-@pytest.mark.asyncio
-async def test_client_send_director_note_cue_delegates_to_session() -> None:
-    """AnamTransportClient.send_director_note_cue delegates to the Anam Session."""
-    client = make_client()
-    client._session = AsyncMock()
-    client._session.is_active = True
-
-    await client.send_director_note_cue("warm", at_seconds=0.0)
-
-    client._session.send_director_note_cue.assert_awaited_once_with(
-        tag="warm",
-        at_seconds=0.0,
-        in_seconds=None,
+    assert (
+        transport.push_error.await_args_list
+        == [call("AnamTransport: failed to send agent.interrupt: boom")] * 2
     )
 
 
 @pytest.mark.asyncio
-async def test_transport_send_director_note_cue_delegates_to_client() -> None:
-    """AnamTransport.send_director_note_cue forwards cue messages to its client."""
-    transport = AnamTransport(
-        api_key="test-api-key",
-        persona_config=PersonaConfig(enable_audio_passthrough=True),
-        daily_room_url="https://example.daily.co/test",
-        params=AnamParams(),
-    )
-    transport._client = AsyncMock()
+async def test_failed_sends_to_the_avatar_log_the_first_failure_in_a_row() -> None:
+    """Without an output transport, the failure is only logged."""
+    client = make_client()
+    client._daily_client = AsyncMock()
+    client._daily_client.send_message.side_effect = ["boom", "boom", None, "boom"]
+    client.signal_avatar_connected("avatar")
+    errors: list[str] = []
+    sink = logger.add(lambda m: errors.append(m.record["message"]), level="ERROR")
+    try:
+        for _ in range(4):
+            await client.send_interrupt_message()
+    finally:
+        logger.remove(sink)
 
-    await transport.send_director_note_cue("warm", in_seconds=0.25)
-
-    transport._client.send_director_note_cue.assert_awaited_once_with(
-        tag="warm",
-        at_seconds=None,
-        in_seconds=0.25,
-    )
+    assert errors == ["AnamTransport: failed to send agent.interrupt: boom"] * 2

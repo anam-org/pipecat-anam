@@ -9,7 +9,7 @@ import contextlib
 from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from anam import AnamClient, AnamEvent, Session
@@ -21,7 +21,6 @@ from conftest import (
     _Harness,
     _make_video_service,
     _wait_until,
-    make_client,
 )
 from loguru import logger
 from pipecat.frames.frames import (
@@ -32,7 +31,6 @@ from pipecat.frames.frames import (
 )
 from pipecat.pipeline.worker import ProcessorUnusablePolicy
 from pipecat.processors.frame_processor import FrameDirection
-from pipecat.transports.base_transport import TransportParams
 from real_sdk import (
     FakeSocket,
     end_remotely,
@@ -42,19 +40,6 @@ from real_sdk import (
 )
 
 from pipecat_anam import AnamVideoService
-from pipecat_anam.transport import AnamOutputTransport, AnamTransportClient
-
-
-async def _connected_client(
-    client: AnamTransportClient | None = None,
-) -> tuple[AnamTransportClient, Session, AnamClient]:
-    client = client or make_client()
-    with patch_sdk_network():
-        await asyncio.wait_for(client._anam_connect(), 5)
-    sdk_session = client.session
-    assert isinstance(sdk_session, Session)
-    assert sdk_session.is_active
-    return client, sdk_session, sdk_session._client
 
 
 async def _until_closed_locally(sdk_client: AnamClient) -> None:
@@ -67,42 +52,6 @@ async def _until_closed_locally(sdk_client: AnamClient) -> None:
 
     await asyncio.wait_for(poll(), 5)
     assert streaming_client._end == (ConnectionClosedCode.NORMAL, None)
-
-
-@pytest.mark.asyncio
-async def test_real_sdk_signalling_failure_reports_one_error() -> None:
-    client, _, sdk_client = await _connected_client()
-
-    end_task = end_remotely(sdk_client, ConnectionClosedCode.SIGNALLING_FAILURE, "retries used up")
-    await asyncio.wait_for(end_task, 5)
-
-    client._on_error.assert_awaited_once_with(
-        "Anam session closed unexpectedly: signalling_failure (retries used up)"
-    )
-    assert client.session is None
-
-
-@pytest.mark.parametrize("order", ["remote_first", "local_first"])
-@pytest.mark.asyncio
-async def test_real_sdk_stop_races_remote_end(order: str) -> None:
-    client, _, sdk_client = await _connected_client()
-
-    if order == "remote_first":
-        end_task = end_remotely(sdk_client, ConnectionClosedCode.SIGNALLING_FAILURE, "x")
-        stop_task = asyncio.create_task(client.stop())
-    else:
-        stop_task = asyncio.create_task(client.stop())
-        await _until_closed_locally(sdk_client)
-        end_task = end_remotely(sdk_client, ConnectionClosedCode.SIGNALLING_FAILURE, "x")
-    await asyncio.wait_for(asyncio.gather(stop_task, end_task), 5)
-
-    if order == "remote_first":
-        client._on_error.assert_awaited_once_with(
-            "Anam session closed unexpectedly: signalling_failure (x)"
-        )
-    else:
-        client._on_error.assert_not_awaited()
-    assert client.session is None
 
 
 def _tts_frames(context_id: str = "c1") -> list[Frame]:
@@ -142,94 +91,6 @@ async def _drop_and_reconnect(sockets: list[FakeSocket], session: Session) -> Fa
     first.drop()
     await _wait_until(lambda: len(sockets) == 2 and signalling._ws is sockets[1], 5)
     return sockets[1]
-
-
-def _output_harness(client: AnamTransportClient) -> tuple[_Harness, MagicMock]:
-    daily = MagicMock(
-        leave=AsyncMock(), cleanup=AsyncMock(), send_message=AsyncMock(return_value=None)
-    )
-    client._daily_client = daily
-    harness = _Harness(
-        AnamOutputTransport(client, TransportParams()),
-        ProcessorUnusablePolicy.CONTINUE,
-        cancel_timeout_secs=0.5,
-    )
-    return harness, daily
-
-
-@pytest.mark.asyncio
-async def test_real_sdk_transport_recovers_a_dropped_signalling_socket() -> None:
-    client = make_client()
-    harness, daily = _output_harness(client)
-    with fake_signalling_sockets() as sockets:
-        with patch_sdk_network(open_signalling=True):
-            await asyncio.wait_for(client._anam_connect(), 5)
-        session = client.session
-        assert session is not None
-        await harness.start()
-        try:
-            client._create_agent_audio_stream()
-
-            new_socket = await _drop_and_reconnect(sockets, session)
-            await harness.worker.queue_frames(_tts_frames())
-            await _wait_until(lambda: bool(new_socket.sent_actions("agentaudioinput")), 5)
-
-            assert sockets[0].sent_actions("agentaudioinput") == []
-            assert session.is_active
-            assert client.session is session
-            client._on_error.assert_not_awaited()
-            daily.leave.assert_not_awaited()
-            assert harness.errors == []
-        finally:
-            if harness.is_running():
-                await harness.cancel()
-
-
-@pytest.mark.asyncio
-async def test_real_sdk_transport_interruption_while_session_is_ending() -> None:
-    client, sdk_session, sdk_client = await _connected_client()
-    client._audio_out_sample_rate = 24000
-    client._create_agent_audio_stream()
-    output = AnamOutputTransport(client, TransportParams())
-    signalling = _signalling_of(sdk_session)
-    release_teardown = asyncio.Event()
-    signalling.close = AsyncMock(side_effect=release_teardown.wait)
-
-    end_task = end_remotely(sdk_client, ConnectionClosedCode.SIGNALLING_FAILURE, "x")
-    try:
-        await asyncio.wait_for(_until_awaited(signalling.close), 5)
-        assert client.session is sdk_session and sdk_session.is_active
-
-        with _error_logs() as errors:
-            await asyncio.wait_for(output._on_interruption(), 1)
-
-        assert errors == []
-    finally:
-        release_teardown.set()
-        await asyncio.wait_for(end_task, 5)
-
-
-@pytest.mark.asyncio
-async def test_real_sdk_transport_interruption_during_local_stop_skips_interrupt() -> None:
-    client, sdk_session, _ = await _connected_client()
-    client._daily_client = MagicMock(leave=AsyncMock())
-    output = AnamOutputTransport(client, TransportParams())
-    signalling = _signalling_of(sdk_session)
-    release_teardown = asyncio.Event()
-    signalling.close = AsyncMock(side_effect=release_teardown.wait)
-
-    stop_task = asyncio.create_task(client.stop())
-    try:
-        await asyncio.wait_for(_until_awaited(signalling.close), 5)
-        assert client.session is sdk_session and not sdk_session.is_active
-
-        with patch.object(Session, "interrupt", autospec=True) as interrupt:
-            await asyncio.wait_for(output._on_interruption(), 1)
-
-        interrupt.assert_not_called()
-    finally:
-        release_teardown.set()
-        await asyncio.wait_for(stop_task, 5)
 
 
 @dataclass

@@ -10,13 +10,13 @@
 This example illustrates the pattern for deploying ``AnamTransport``
 to `Pipecat Cloud <https://docs.pipecat.ai/pipecat-cloud/overview>`_:
 
-- The Pipecat runner hands the bot a ``DailyRunnerArguments`` containing 
+- The Pipecat runner hands the bot a ``DailyRunnerArguments`` containing
   the Daily room URL and a *single* meeting token.
 - Using ``DailyRESTHelper`` with ``DAILY_API_KEY`` to mint a second token for the avatar.
 
 The file works in Pipecat Cloud and Locally:
 
-- **Pipecat Cloud**: drop this file into your Pipecat Cloud project. 
+- **Pipecat Cloud**: drop this file into your Pipecat Cloud project.
   Then follow your regular deploy routine. The runner-args come from PCC's Start API.
 
 - **Locally**: run with ``uv run python examples/video-avatar-anam-transport-pcc.py -d``,
@@ -42,6 +42,7 @@ Optional env vars:
 """
 
 import os
+import uuid
 
 import aiohttp
 from anam import PersonaConfig
@@ -166,11 +167,15 @@ async def bot(runner_args: RunnerArguments) -> None:
             aiohttp_session=http,
         )
         avatar_user_name = os.getenv("DAILY_AVATAR_USER_NAME", ANAM_AVATAR_USER_NAME)
-        # Mint a second token for the avatar.
+        # Mint a second token for the avatar. A random user id per session lets the
+        # transport identify the avatar by a value only this token can set.
         avatar_token = await helper.get_token(
             runner_args.room_url,
             params=DailyMeetingTokenParams(
-                properties=DailyMeetingTokenProperties(user_name=avatar_user_name),
+                properties=DailyMeetingTokenProperties(
+                    user_name=avatar_user_name,
+                    user_id=f"anam-avatar-{uuid.uuid4()}",
+                ),
             ),
         )
 

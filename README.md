@@ -195,10 +195,12 @@ Prior to v0.0.4, `AnamVideoService` blocked on `StartFrame` until the avatar was
 
 `AnamTransport` is a drop-in replacement for Pipecat's `DailyTransport`. The Anam Backend publishes the avatar's synchronised audio and video **directly** into your Daily room, so the Pipecat bot doesn't have to receive and re-publish the avatar's A/V tracks.
 
+The bot starts the Anam session through the Anam SDK's REST API, then sends TTS audio and interrupts to the avatar as Daily app messages in the same room. The avatar reports when it starts and stops speaking, and the transport turns those reports into `BotStartedSpeakingFrame` and `BotStoppedSpeakingFrame`, which are aligned with the avatar's speech.
+
 The Daily room is bring-your-own: provision the room and mint two separate meeting tokens before starting the pipeline.
 See the [Daily REST API docs](https://docs.daily.co/reference/rest-api) for `rooms` and `meeting-tokens` (or use [pipecat's Daily helpers](https://docs.pipecat.ai/server/services/transport/daily)).
 
-- `daily_avatar_token` — for the Anam Backend (optional, but required for private rooms). If a `user_name` claim is set, it **must match** `daily_avatar_user_name` (or leave the claim empty). This lets the transport tell the avatar apart from end users. The transport will not forward TTS until the avatar has joined.
+- `daily_avatar_token` — for the Anam Backend (optional, but strongly suggested, and required for private rooms). Set a `user_id` claim; see [Identifying the avatar](#identifying-the-avatar). If a `user_name` claim is set, it **must match** `daily_avatar_user_name` (or leave the claim empty). The transport will not forward TTS until the avatar has joined.
 - `daily_bot_token` — for the Pipecat bot itself, used to capture the user's microphone for STT.
 
 ```python
@@ -220,11 +222,42 @@ transport = AnamTransport(
 )
 ```
 
+### Identifying the avatar
+
+Set a `user_id` claim in `daily_avatar_token`. The transport reads the claim from the token and identifies the avatar by its Daily user id, which only a participant joining with that token can have. Without the claim, the transport identifies the avatar by `daily_avatar_user_name`.
+
+- Use a new random `user_id` for each session, for example `f"anam-avatar-{uuid.uuid4()}"`, and do not use it in other tokens.
+- Keep `daily_avatar_token` on the server and give it a short expiry (`exp`). A Daily meeting token can be used to join more than once until it expires.
+
+### Director note cues from expressive conversation
+
+Pipecat expressive conversation lets the LLM tag the delivery of its words, such as `<<excited>>` or `<<sad>>`. Set `director_note_cues_enabled` to send those deliveries to the avatar, so its expression follows the voice:
+
+```python
+from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+from pipecat_anam import AnamParams, AnamTransport
+
+transport = AnamTransport(
+    ...,
+    params=AnamParams(director_note_cues_enabled=True),
+)
+
+worker = PipelineWorker(pipeline, params=PipelineParams(enable_expressive_conversation=True))
+```
+
+- The transport sends an `agent.director_note` app message each time the delivery changes. The message carries the delivery names and when they start, relative to the TTS audio. It does not carry the spoken text.
+- Each cue is timed from the audio of its TTS context, so it lands on the word the LLM tagged.
+- `^^word^^` emphasis is not sent.
+- The Anam Backend maps each emotion to a director note cue. For an emotion it cannot map, the avatar sends one `session.warning`, which is logged by the bot.
+- Director note cues require a Cara-4 (or later) avatar. The option is off by default.
+
 ### Auto-provisioning the Daily room
 
 `AnamTransport` does not mint Daily rooms or tokens itself. If you'd rather provision a room programmatically than pre-create one, use Pipecat's [`DailyRESTHelper`](https://docs.pipecat.ai/server/services/transport/daily) with your `DAILY_API_KEY` to create the room and the two meeting tokens before constructing the transport:
 
 ```python
+import uuid
+
 import aiohttp
 from pipecat.transports.daily.utils import (
     DailyMeetingTokenParams,
@@ -242,7 +275,11 @@ async with aiohttp.ClientSession() as session:
     avatar_token = await helper.get_token(
         room.url,
         params=DailyMeetingTokenParams(
-            properties=DailyMeetingTokenProperties(user_name="anam-avatar"),
+            properties=DailyMeetingTokenProperties(
+                user_name="anam-avatar",
+                # A random user id per session lets the transport identify the avatar.
+                user_id=f"anam-avatar-{uuid.uuid4()}",
+            ),
         ),
     )
     bot_token = await helper.get_token(room.url)
@@ -340,8 +377,8 @@ uv run python examples/video-avatar-anam-postfilter.py -t daily
 
 ## Compatibility
 
-- **Pipecat:** `1.13.0+`. Requires Pipecat 1.13 (`DailyCallbacks.on_network_connection_status_updated` and join success via `on_joined`). If you need Pipecat `1.12` or lower, use `pipecat-anam` `0.2.0-alpha.7` or earlier.
-- **Anam SDK:** `0.15.0`
+- **Pipecat:** `1.18.0+`.
+- **Anam SDK:** `0.16.0+`
 - Python 3.11+
 - Daily transport or built-in WebRTC transport
 

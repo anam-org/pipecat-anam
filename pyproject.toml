@@ -20,14 +20,14 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence"
 ]
 dependencies = [
-    "pipecat-ai>=1.13.0",
-    "anam==0.15.0",
+    "pipecat-ai>=1.18.0",
+    "anam>=0.16.0",
     "av>=14.0.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pipecat-ai[daily]>=1.13.0",
+    "pipecat-ai[daily]>=1.18.0",
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
     "ruff>=0.12",
@@ -35,7 +35,7 @@ dev = [
     "mypy>=1.10.0",
 ]
 example = [
-    "pipecat-ai[cartesia,daily,deepgram,google,runner,webrtc]>=1.13.0",
+    "pipecat-ai[cartesia,daily,deepgram,google,runner,webrtc]>=1.18.0",
     "python-dotenv>=1.0",
 ]
 

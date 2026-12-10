@@ -40,29 +40,30 @@ TIMEOUT_SECS = 10
 _SESSION_READY_TIMEOUT_SECS = 30
 
 
-def make_client() -> AnamTransportClient:
-    return AnamTransportClient(
-        bot_name="test-bot",
-        daily_room_url="https://example.daily.co/test",
-        daily_bot_token=None,
-        daily_avatar_token=None,
-        daily_avatar_user_name=None,
-        api_key="test-api-key",
-        persona_config=PersonaConfig(),
-        api_base_url="https://api.anam.ai",
-        api_version="v1",
-        ice_servers=None,
-        video_width=None,
-        video_height=None,
-        show_ai_avatar_disclosure=None,
-        region=None,
-        region_policy=None,
-        params=AnamParams(),
-        on_connected=AsyncMock(),
-        on_participant_connected=AsyncMock(),
-        on_participant_disconnected=AsyncMock(),
-        on_error=AsyncMock(),
-    )
+def make_client(**overrides: Any) -> AnamTransportClient:
+    kwargs: dict[str, Any] = {
+        "bot_name": "test-bot",
+        "daily_room_url": "https://example.daily.co/test",
+        "daily_bot_token": None,
+        "daily_avatar_token": None,
+        "daily_avatar_user_name": None,
+        "api_key": "test-api-key",
+        "persona_config": PersonaConfig(),
+        "api_base_url": "https://api.anam.ai",
+        "api_version": "v1",
+        "video_width": None,
+        "video_height": None,
+        "show_ai_avatar_disclosure": None,
+        "region": None,
+        "region_policy": None,
+        "params": AnamParams(),
+        "on_connected": AsyncMock(),
+        "on_participant_connected": AsyncMock(),
+        "on_participant_disconnected": AsyncMock(),
+        "on_error": AsyncMock(),
+    }
+    kwargs.update(overrides)
+    return AnamTransportClient(**kwargs)
 
 
 def _passthrough_persona() -> PersonaConfig:
