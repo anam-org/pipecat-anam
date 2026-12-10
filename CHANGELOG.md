@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.3.0-alpha.1 (2026-12-10)
+
+### Features
+
+- **transport**: Drive the avatar over Daily app messages
+  ([#35](https://github.com/anam-org/pipecat-anam/pull/35),
+  [`c06a730`](https://github.com/anam-org/pipecat-anam/commit/c06a73063c0c6f413abbd6ff93f62204799c25ac))
+
+### Breaking Changes
+
+- **transport**: Requires Pipecat 1.18.0 or later. The ice_servers argument of AnamTransport and
+  send_director_note_cue() are deprecated: both have no effect, warn when used, and will be removed
+  in a future release. Director note cues now come from expressive conversation when
+  director_note_cues_enabled is set.
+
+
 ## v0.2.1-alpha.1 (2026-12-04)
 
 ### Bug Fixes
