@@ -92,7 +92,7 @@ class AnamVideoService(AIService):
             persona_config: Full persona configuration.
             ice_servers: Custom ICE servers for WebRTC (optional).
             api_base_url: Base URL for the Anam API.
-            api_version: API version to use.
+            api_version: API version to use. Defaults to ``"v1"``.
             enable_session_replay: Whether to enable session recording on Anam's backend.
             video_width: Requested avatar output width. Must be provided with ``video_height``.
             video_height: Requested avatar output height. Must be provided with ``video_width``.
@@ -171,7 +171,7 @@ class AnamVideoService(AIService):
             options=ClientOptions(
                 api_base_url=self._api_base_url or "https://api.anam.ai",
                 ice_servers=self._ice_servers,
-                api_version=self._api_version,
+                api_version=self._api_version or "v1",
                 client_label="Pipecat:AnamVideoService",
             ),
         )
