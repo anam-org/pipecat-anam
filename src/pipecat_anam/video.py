@@ -171,7 +171,7 @@ class AnamVideoService(AIService):
             options=ClientOptions(
                 api_base_url=self._api_base_url or "https://api.anam.ai",
                 ice_servers=self._ice_servers,
-                api_version=self._api_version or "v1",
+                api_version=self._api_version if self._api_version is not None else "v1",
                 client_label="Pipecat:AnamVideoService",
             ),
         )

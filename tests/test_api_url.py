@@ -24,6 +24,8 @@ from pipecat_anam import AnamVideoService
     [
         ({}, "https://api.anam.ai/v1/engine/session"),
         ({"api_version": None}, "https://api.anam.ai/v1/engine/session"),
+        # A value the caller sets is passed on as it is, even an empty one.
+        ({"api_version": ""}, "https://api.anam.ai//engine/session"),
         ({"api_version": "v9"}, "https://api.anam.ai/v9/engine/session"),
     ],
 )
